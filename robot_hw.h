@@ -8,7 +8,7 @@ constexpr int M2_PWM = 1, M2_IN1 = 5, M2_IN2 = 6;       // motor 2 = RIGHT (pwm1
 constexpr int ENC_L_A = 17, ENC_L_B = 27;               // through level shifter ch 1-2
 constexpr int ENC_R_A = 22, ENC_R_B = 25;               // through level shifter ch 3-4
 constexpr double CPR = 48.0 * (22.0 * 22 * 22 * 23) / (12.0 * 10 * 10 * 10);  // 979.62 counts per wheel turn
-constexpr double WHEEL_R = 0.06930 / 2;                 // m (measured 69.3 mm)
+constexpr double WHEEL_R = 0.06930 / 2;                 // m: value used in all tests; real wheel ≈ 125 mm (see report 11.2)
 constexpr double M_PER_COUNT = 2.0 * M_PI * WHEEL_R / CPR;
 }  
 
