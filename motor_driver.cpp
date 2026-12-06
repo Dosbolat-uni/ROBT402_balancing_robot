@@ -1,4 +1,4 @@
-// motor_driver.cpp - MC33926 dual driver: sysfs hardware PWM for speed, lgpio pins for direction.
+//sysfs hardware PWM for speed, lgpio pins for direction.
 #include "motor_driver.h"
 #include <lgpio.h>
 #include <fcntl.h>
@@ -52,7 +52,7 @@ bool Mc33926::begin(int chipHandle, int pwmChip, int pwmHz, const Channel& left,
     // A previous run (or a manual 'pinctrl set 12,13 op dl') leaves GPIO12/13 as plain outputs held low.
     // Give them back to the PWM block (alt function a0 = PWM0_CHAN0/1 on the Pi 5).
     for (auto& c : ch_) pinctrl(std::to_string(pwmGpio(c.pwmIndex)) + " a0");
-    {   // which hardware is behind pwmchipN? GPIO12/13 need the RP1 PWM0 block (device name ends in 98000.pwm)
+    {
         char target[512] = {0};
         const std::string link = "/sys/class/pwm/pwmchip" + std::to_string(chip_) + "/device";
         ssize_t n = readlink(link.c_str(), target, sizeof target - 1);
