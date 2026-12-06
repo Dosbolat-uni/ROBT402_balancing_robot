@@ -91,7 +91,7 @@ motor(u): direction hysteresis (hyst) -> motor gain (gain_l/r) -> breakaway offs
 - **IMU read:** one combined I2C transfer per sample (`I2CDevice::readBlock`), no memory allocation in the loop.
 
 
-## Phone joystick (Task S3)
+## Phone joystick
 
 Run the bridge in a second terminal:
 ```bash
