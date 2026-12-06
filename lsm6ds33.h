@@ -1,4 +1,4 @@
-// lsm6ds33.h - LSM6DS33 accelerometer + gyro of the Pololu MinIMU-9 v5 (I2C address 0x6B)
+// LSM6DS33 accelerometer + gyro of the Pololu MinIMU-9 v5 (I2C address 0x6B)
 // Configured for the balance loop: 416 Hz output rate, +-2 g, +-500 dps, block data update.
 #pragma once
 #include "I2CDevice.h"
