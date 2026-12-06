@@ -112,5 +112,21 @@ Robot messages (arm refused, zero result, saved, unknown setting) appear in the 
   `S <state> <tilt> <rate> <v> <uL> <uR> <loopHz> <estop>` five times per second,
   `P <name> <value> ...` (live settings) after any command, and `M <text>` for messages.
 
-## Log columns (`balance_log.csv`, every 5 ms)
-`time_s, state, theta_deg, theta_dot_dps, v_ref_mps, v_mps, x_m, u_bal, turn, u_left, u_right, period_ms, imu_age_ms, v_left, v_right`
+## Log columns (`balance_log.csv`)
+The robot writes one row per control step: 200 rows per second, one every 5 ms.
+
+| Column | Unit | Meaning |
+|---|---|---|
+| `time_s` | s | Pi clock reading at this control step. It starts at an arbitrary value; subtract the first row's value to get time since the log started. |
+| `state` | – | Safety state: `DISARMED` (motors off), `ARMED` (balancing), `FALLEN` (tilt past the fall limit, motors cut), `FAULT` (IMU/encoder data stopped or a wheel jammed, motors cut). |
+| `theta_deg` | ° | Raw pitch angle from the IMU. Tilt from balance = `theta_deg − theta0` (theta0 ≈ 3.2°). |
+| `theta_dot_dps` | °/s | Pitch rate from the gyroscope (how fast the robot is tipping). |
+| `v_ref_mps` | m/s | Target speed from the joystick: stick × `vmax`, ramped by `amax`. Drops to 0 after 0.5 s without phone input or after E-STOP. |
+| `v_mps` | m/s | Measured ground speed: mean of both wheel speeds, corrected for the body's rotation. |
+| `x_m` | m | Distance from the hold point, which moves at `v_ref`. Not distance from the start; limited to about ±0.15 m. |
+| `u_bal` | % duty | Balance command: `kp·tilt + kd·rate + kv·(v − v_ref) + kx·x`, limited to ±100 %. Positive drives forward. |
+| `turn` | % duty | Steering command: joystick turn plus heading hold. Uses only the power left over by balancing. |
+| `u_left`, `u_right` | % duty | Motor commands actually sent: `u_bal ± turn`, plus start-up offset and right-motor gain. 0 when not `ARMED`. |
+| `period_ms` | ms | Time since the previous control step (should be 5.000). |
+| `imu_age_ms` | ms | Age of the IMU reading used in this step. Normally 0–2.5 ms; above 50 ms the robot goes to `FAULT`. |
+| `v_left`, `v_right` | m/s | Speed of each wheel relative to the body, from its encoder. |
