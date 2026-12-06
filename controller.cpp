@@ -65,16 +65,13 @@ CtrlOut BalanceController::step(const CtrlIn& in, const Params& p, bool armed) {
 
     if (!armed) {
         o.x = x - xRef_;
-        return o;                                            // all motor outputs stay 0
+        return o;   // all motor outputs stay 0
     }
-
-    // ---- position hold: the hold point moves at vRef, so the robot tracks the speed (and stops where it
-    //      was told to stop). It never runs more than XREF_LAG_MAX away, so a blocked robot does not wind up.
+    // We ignored the integral part, because we stopped on PD only
+    // position hold: the hold point moves at vRef, so the robot tracks the speed (and stops where it was told to stop). It never runs more than XREF_LAG_MAX away, so a blocked robot does not wind up.
     xRef_ += vRef_ * DT;
     xRef_ = std::clamp(xRef_, x - XREF_LAG_MAX, x + XREF_LAG_MAX);
     const double ki = p[P::KI];
-    // Integrate only while standing and while the hold point is not being dragged along (robot > 15 cm away):
-    // otherwise the integral winds up to its limit and becomes a constant push -> slow growing swings.
     const bool dragged = std::fabs(x - xRef_) > XREF_LAG_MAX - 1e-6;
     if (ki <= 0) xInt_ = 0;
     else if (dragged) xInt_ *= 1.0 - DT / 1.0;                // forget it within ~1 s
@@ -83,33 +80,27 @@ CtrlOut BalanceController::step(const CtrlIn& in, const Params& p, bool armed) {
     const double posMax = p[P::POS_MAX];
     const double pos = std::clamp(p[P::KX] * (x - xRef_) + ki * xInt_, -posMax, posMax);
 
-    // ---- leaky tilt integral: grows while a lean persists, forgets within ~KIT_TAU ----
+    // leaky tilt integral: grows while a lean persists, forgets within ~KIT_TAU ----
     const double kit = p[P::KIT];
     if (kit > 0) thInt_ = std::clamp(thInt_ + (o.tilt - thInt_ / KIT_TAU) * DT, -KIT_MAX / kit, KIT_MAX / kit);
     else thInt_ = 0;
 
-    // ---- main balance law (PD on tilt + speed damping + position hold), saturated to +-umax
+    // main balance law (PD on tilt + speed damping + position hold), saturated to +-umax
     const double umax = p[P::UMAX];
     o.uBal = std::clamp(p[P::KP] * o.tilt + p[P::KD] * rateF_ + p[P::KV] * (o.v - vRef_) + pos + kit * thInt_,
                         -umax, umax);
 
-    // ---- heading hold: keep the left-right distance difference while not steering ----
+    // heading hold: keep the left-right distance difference while not steering ----
     const double diff = in.xL - in.xR, dDiff = in.vL - in.vR;   // > 0 = robot turned right
     if (std::fabs(in.joyX) > 0.05 || std::fabs(turn_) > 0.5) diffRef_ = diff;
     diffRef_ = std::clamp(diffRef_, diff - HOLD_ERR_MAX, diff + HOLD_ERR_MAX);
     const double holdMax = p[P::HOLD_MAX];
     const double room = std::max(0.0, umax - std::fabs(o.uBal));   // balancing has priority over turning
     const double hErr = diff - diffRef_;
-    // Integral part: learns a constant left/right imbalance (logs 23-26: at the same duty the right wheel turns
-    // 30-40 % slower on the floor, more than the +-hold_max proportional part can correct). It keeps its value
-    // while steering (it describes the wheels, not the heading) and only integrates while balancing leaves room.
     const double khi = p[P::KHI];
     if (khi <= 0) holdI_ = 0;
     else if (room > holdMax) holdI_ = std::clamp(holdI_ - hErr * DT, -HOLD_I_MAX / khi, HOLD_I_MAX / khi);
     const double hold = std::clamp(-(p[P::KH] * hErr + p[P::KHD] * dDiff), -holdMax, holdMax) + khi * holdI_;
-    // Warning: the gap stuck at its HOLD_ERR_MAX limit means the hold cannot keep up. The wheel it pushes forward
-    // is the one that lags: weaker drive on the floor (rubbing, tight motor clamp, motor/driver channel) or a
-    // dead/reversed encoder. Warn only - switching the hold off would spin the robot even faster.
     if (std::fabs(hErr) > HOLD_ERR_MAX - 1e-6) {
         if (holdSatSince_ < 0) holdSatSince_ = in.t;
         else if (in.t - holdSatSince_ > HOLD_WARN_S && in.t - holdWarned_ > 5.0) {
@@ -119,12 +110,12 @@ CtrlOut BalanceController::step(const CtrlIn& in, const Params& p, bool armed) {
     } else holdSatSince_ = -1;
     o.turn = std::clamp(turn_ + hold, -room, room);
 
-    // ---- mix: left = u + turn, right = u - turn, then per-motor compensation
+    // mix: left = u + turn, right = u - turn, then per-motor compensation
     o.uL = motorCommand(0, o.uBal + o.turn, in.vL, p);
     o.uR = motorCommand(1, o.uBal - o.turn, in.vR, p);
     o.x = x - xRef_;
 
-    // ---- protect motors/driver from a jammed wheel
+    // protect motors/driver from a jammed wheel
     const double u[2] = {o.uL, o.uR}, v[2] = {in.vL, in.vR};
     o.stallTrip = checkStall(in.t, u, v, p[P::STALL_TRIP_S]);
     return o;
@@ -153,10 +144,7 @@ double BalanceController::motorCommand(int k, double u, double vWheel, const Par
     return out;
 }
 
-// A wheel driven above 60 % for 1 s whose encoder shows no motion: blocked, unplugged or driver overheating
-// -> warning. Driven at >= 95 % for tripS without motion -> returns that wheel so the caller switches the motors
-// off (at 95 % a free wheel always turns, so this only happens when it is jammed or the encoder is unplugged;
-// it protects the motors and the MC33926 from sitting at stall current).
+// A wheel driven above 60 % for 1 s whose encoder shows no motion: blocked, unplugged or driver overheating -> warning. Driven at >= 95 % for tripS without motion -> returns that wheel so the caller switches the motors off 
 int BalanceController::checkStall(double t, const double u[2], const double v[2], double tripS) {
     int trip = -1;
     for (int k = 0; k < 2; ++k) {
