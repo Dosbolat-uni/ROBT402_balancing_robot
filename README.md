@@ -40,7 +40,7 @@ sudo ./balance_robot
 ```
 - Settings come from `robot.conf`, and any `--name value` on the command line overrides them (e.g. `sudo ./balance_robot --kp 20`). `--help` lists every setting with its range.
 - Keep the robot **still** for the first 2 s (gyro calibration).
-- Hold it upright and type `arm`. Past `fall_deg` (60°) of tilt the motors switch off (**FALLEN**); stand it up and type `arm` again.
+- Hold it upright, and type `arm` or press `arm` button on controller(joystick). Past `fall_deg` (60°) of tilt the motors switch off (**FALLEN**); stand it up and type `arm` again.
   The motors also switch off (**FAULT**, the reason is printed) if the IMU or the encoder data stops for 50 ms, or if a wheel is
   driven at ≥ 95 % for `stall_trip_s` (1.5 s) without turning (jammed wheel or unplugged encoder; `stall_trip_s 0` = warn only).
 - UDP commands are accepted only from the Pi itself (the joystick bridge). To send them from another computer, start with `--udp-any`.
