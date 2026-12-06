@@ -1,4 +1,4 @@
-// params.cpp - settings table (defaults, ranges, help) and load/save/print/lookup functions.
+// settings table (defaults, ranges, help) and load/save/print/lookup functions.
 #include "params.h"
 
 #include <algorithm>
