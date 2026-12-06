@@ -95,9 +95,9 @@ motor(u): direction hysteresis (hyst) -> motor gain (gain_l/r) -> breakaway offs
 
 Run the bridge in a second terminal:
 ```bash
-python3 web/joystick_server.py
+python3 joystick_server.py
 ```
-Then open `http://<pi-ip>:8080` on a phone on the same Wi-Fi. The page has:
+Then open `http://<pi-ip>:8080` on a phone/computer on the same Wi-Fi. The page has:
 - a joystick, ARM / MOTORS OFF / E-STOP and a live status panel;
 - **max speed** (`vmax`), **turn** (`kturn`) and **accel** (`amax`) sliders;
 - **Setup**: ZERO (measure `theta0` while disarmed and held at the balance point), trim ±0.1°, SAVE, refresh;
