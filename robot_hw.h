@@ -1,4 +1,4 @@
-// robot_hw.h - wiring and geometry of our robot (course PDF pin table, measured wheel)
+// Wiring and geometry of the robot
 #pragma once
 #include <cmath>
 
@@ -10,7 +10,7 @@ constexpr int ENC_R_A = 22, ENC_R_B = 25;               // through level shifter
 constexpr double CPR = 48.0 * (22.0 * 22 * 22 * 23) / (12.0 * 10 * 10 * 10);  // 979.62 counts per wheel turn
 constexpr double WHEEL_R = 0.06930 / 2;                 // m (measured 69.3 mm)
 constexpr double M_PER_COUNT = 2.0 * M_PI * WHEEL_R / CPR;
-}  // namespace hw
+}  
 
 constexpr double IMU_HZ = 400.0, CTRL_HZ = 200.0;
 constexpr double TO_DEG = 180.0 / M_PI, TO_RAD = M_PI / 180.0;
