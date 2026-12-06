@@ -1,4 +1,3 @@
-# ROBT402 Option 1 - self-balancing robot (Raspberry Pi 5)
 # Needs lgpio:  sudo apt install liblgpio-dev
 CXXFLAGS = -std=c++17 -O2 -Wall -Wextra -pthread
 CFLAGS   = -O2 -Wall
