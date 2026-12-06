@@ -1,3 +1,4 @@
+// The main program
 //   sudo ./balance_robot                 settings from robot.conf (if present), then command-line overrides
 //   sudo ./balance_robot --kp 20         any setting: --name value     (see --help)
 //   sudo ./balance_robot --test-ramp     bring-up tests: --test-imu / --test-encoders / --test-motors / --test-ramp
