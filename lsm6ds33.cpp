@@ -1,4 +1,4 @@
-// lsm6ds33.cpp - IMU driver: check chip ID, configure rates/ranges, read gyro + accel.
+// Check chip ID, configure rates/ranges, read gyro + accel.
 #include "lsm6ds33.h"
 #include <cmath>
 #include <iostream>
