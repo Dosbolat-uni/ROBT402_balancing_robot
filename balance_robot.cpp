@@ -54,7 +54,6 @@ extern "C" {
 #include "MadgwickAHRS.h"
 }
 
-// ===================================================================== shared ==
 std::atomic<bool> g_quit{false};                  // set by Ctrl+C / 'quit': every thread exits
 void onSignal(int) { g_quit = true; }
 
@@ -86,9 +85,9 @@ struct LoopStats  { double hz = 0, pMinMs = 0, pMaxMs = 0; long overruns = 0; };
 struct Status     { int state = 0; double tilt = 0, rate = 0, v = 0, uL = 0, uR = 0; };
 
 struct Notice     { std::string text; std::uint64_t n = 0; };
-Shared<Notice> g_notice;                          // last important message, also shown on the phone
+Shared<Notice> g_notice;                          // last important message (also shown on the phone)
 
-// Print an important message to the terminal and pass it to the phone ("M <text>").
+// Print an important message to the terminal and pass it to the phone
 void notify(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 void notify(const char* fmt, ...) {
     char buf[200];
@@ -119,13 +118,13 @@ struct LogRow {                                   // one CSV line per control st
     float theta, rate, vRef, v, x, uBal, turn, uL, uR, periodMs, imuAgeMs, vL, vR;
 };
 template <size_t N>
-class Ring {                                      // single-producer / single-consumer, lock-free
+class Ring {
     std::array<LogRow, N> buf_{};
     std::atomic<size_t> head_{0}, tail_{0};
 public:
     bool push(const LogRow& r) {
         size_t h = head_.load(std::memory_order_relaxed), n = (h + 1) % N;
-        if (n == tail_.load(std::memory_order_acquire)) return false;   // full: drop, never block the loop
+        if (n == tail_.load(std::memory_order_acquire)) return false; 
         buf_[h] = r;
         head_.store(n, std::memory_order_release);
         return true;
@@ -140,7 +139,6 @@ public:
 };
 Ring<4096> g_log;
 
-// ==================================================================== helpers ==
 double nowS() {                                   // monotonic time [s]
     timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
@@ -178,9 +176,9 @@ void sleepS(double s) {
     while (!g_quit && nowS() < end) std::this_thread::sleep_for(std::chrono::milliseconds(10));
 }
 
-// ============================================================ IMU calibration ==
+// IMU calibration
 // Sensor axes -> robot axes (x forward, y left, z up), always a proper rotation (sx*sy*sz = +1).
-// "Upside down" (Z down) is detected from gravity; imu_sign = -1 flips X and Y (IMU arrow pointing backward).
+// IMU was mounted upside down (Z down); imu_sign = -1 flips X and Y (IMU arrow pointing backward).
 struct ImuAxes { int sx = 1, sy = 1, sz = 1; };
 
 // 2 s of still samples -> gyro bias, mounting orientation and the starting pitch.
@@ -215,7 +213,7 @@ bool calibrateImu(Lsm6ds33& imu, int imuSign, std::array<double, 3>& bias, doubl
     return true;
 }
 
-// ===================================================================== threads ==
+// threads
 // IMU thread (400 Hz): read sensor -> remove bias -> pitch estimate -> g_imu.
 void imuThread(Lsm6ds33& imu, const Params& prm, bool rt, std::array<double, 3> bias, double theta, ImuAxes axes) {
     makeRealtime("imu", 80, rt);
@@ -299,7 +297,7 @@ void controlThread(Params& prm, bool rt) {
     BalanceController ctl;
     const double dt = 1.0 / CTRL_HZ;
     double zeroSum = 0;
-    int zeroN = -1;                                          // -1 = not zeroing
+    int zeroN = -1;                                        
     double tLast = nowS(), pMin = 1e9, pMax = 0, statT0 = tLast;
     long nLoops = 0, overruns = 0;
     std::uint64_t seq = 0;
@@ -307,7 +305,7 @@ void controlThread(Params& prm, bool rt) {
 
     while (!g_quit) {
         per.wait();
-        // ---- loop timing statistics (shown by 'status' and on the phone)
+        // loop timing statistics (shown by 'status' and on the phone)
         const double t = nowS(), period = t - tLast;
         tLast = t;
         pMin = std::min(pMin, period); pMax = std::max(pMax, period);
@@ -318,7 +316,7 @@ void controlThread(Params& prm, bool rt) {
             nLoops = 0; overruns = 0; pMin = 1e9; pMax = 0; statT0 = t;
         }
 
-        // ---- collect the latest sensor and joystick data, check they are fresh
+        // collect the latest sensor and joystick data, check they are fresh
         const ImuState im = g_imu.get();
         const WheelState w = g_wheel.get();
         const JoyState j = g_joy.get();
@@ -330,7 +328,7 @@ void controlThread(Params& prm, bool rt) {
                         joyFresh ? std::clamp(j.x, -1.0, 1.0) : 0.0, joyFresh ? std::clamp(j.y, -1.0, 1.0) : 0.0};
         const double tilt = im.theta - prm[P::THETA0];
 
-        // ---- safety state machine ----
+        // safety state machine
         int s = g_state.load();
         const int s0 = s;
         if (g_reqOff.exchange(false)) s = DISARMED;
@@ -359,7 +357,7 @@ void controlThread(Params& prm, bool rt) {
         if (s == ARMED && !wheelOk) { s = FAULT; std::snprintf(faultWhy, sizeof faultWhy, "encoder data stopped (%.0f ms old)", wheelAge * 1e3); }
         if (s == ARMED && std::fabs(tilt) > prm[P::FALL_DEG]) s = FALLEN;
 
-        // ---- control ----
+        // control 
         CtrlOut o = ctl.step(in, prm, s == ARMED);
         if (o.holdLag >= 0)
             notify("[warn] the %s wheel lags: heading hold at its limit and the robot still turns. Check that wheel "
@@ -384,7 +382,7 @@ void controlThread(Params& prm, bool rt) {
         }
         g_motCv.notify_one();
 
-        // ---- log and status (never blocks)
+        // log and status (never blocks)
         g_log.push({t, s, (float)im.theta, (float)im.rate, (float)o.vRef, (float)o.v, (float)o.x, (float)o.uBal,
                     (float)o.turn, (float)o.uL, (float)o.uR, (float)(period * 1e3), (float)(imuAge * 1e3),
                     (float)w.vL, (float)w.vR});
@@ -418,7 +416,7 @@ void loggerThread(const std::string& file) {
     std::cout << "Log saved to " << file << "\n";
 }
 
-// =================================================================== commands ==
+// commands
 void printCommands() {
     std::cout << "Commands: arm | off | estop | resume | zero | trim <+-deg> | status | params | save [file] | help | quit\n"
                  "          <setting> <value>   e.g. 'kp 20', 'kd 0.6', 'hyst 6'   ('help' lists all settings)\n";
@@ -490,8 +488,7 @@ void stdinThread(Params& prm) {
 //   S <state> <tilt> <rate> <v> <uL> <uR> <loopHz> <estop>   5 times per second
 //   P <name> <value> <name> <value> ...                       live settings, after GETPARAMS or any change
 //   M <text>                                                  important messages (arm refused, zero result, ...)
-// By default only programs on the Pi itself (the joystick bridge) can reach it: anyone else on the Wi-Fi
-// could otherwise arm the robot or change its settings. --udp-any opens it to the network.
+// By default only programs on the Pi itself (the joystick bridge) can reach it: anyone else on the Wi-FI could otherwise arm the robot or change its settings. --udp-any opens it to the network.
 void udpThread(Params& prm, int port, bool anyHost) {
     pthread_setname_np(pthread_self(), "udp");
     const int fd = socket(AF_INET, SOCK_DGRAM, 0);
@@ -528,7 +525,7 @@ void udpThread(Params& prm, int port, bool anyHost) {
                 std::string w;
                 std::istringstream(line) >> w;
                 for (auto& c : w) c = (char)std::tolower((unsigned char)c);
-                if (!w.empty() && w != "j" && w != "joy" && w != "ping") sendParams = true;   // settings may have changed
+                if (!w.empty() && w != "j" && w != "joy" && w != "ping") sendParams = true;   // settings may be changed
             }
         }
         if (havePeer && sendParams) reply("P " + prm.liveList() + "\n");
@@ -552,7 +549,7 @@ void udpThread(Params& prm, int port, bool anyHost) {
     close(fd);
 }
 
-// ================================================================= test modes ==
+// test modes (to check hardware)
 // Spins each motor both ways (gains applied) and suggests gains that equalise the speeds.
 int testMotors(Mc33926& drv, QuadEncoders& enc, const Params& prm) {
     const double duty = prm[P::TEST_DUTY], gL = prm[P::GAIN_L], gR = prm[P::GAIN_R];
@@ -720,7 +717,7 @@ bool parseArgs(int argc, char** argv, RunOpts& ro, Params& prm) {
     return true;
 }
 
-// ======================================================================= main ==
+// main part
 int main(int argc, char** argv) {
     Params prm;
     RunOpts ro;
@@ -730,7 +727,7 @@ int main(int argc, char** argv) {
     if (ro.realtime && mlockall(MCL_CURRENT | MCL_FUTURE) != 0)
         std::cerr << "[warn] mlockall failed (run with sudo) - occasional page faults may add jitter\n";
 
-    // ---- open hardware: GPIO chip, motor driver, encoders, IMU (+ calibration)
+    // open hardware: GPIO chip, motor driver, encoders, IMU (+ calibration)
     int chipNum = -1;
     const int h = openRp1Chip(chipNum);
     if (h < 0) { std::cerr << "RP1 gpiochip not found (run with sudo)\n"; return 1; }
@@ -754,7 +751,7 @@ int main(int argc, char** argv) {
     ImuAxes axes;
     if (!rc && needImu && (!imu.init() || !calibrateImu(imu, (int)prm[P::IMU_SIGN], bias, theta, axes))) rc = 1;
 
-    // ---- run a test mode, or start all threads for normal balancing
+    // run a test mode, or start all threads for normal balancing
     if (!rc) {
         if (ro.mode == RunOpts::TEST_MOT) rc = testMotors(drv, enc, prm);
         else if (ro.mode == RunOpts::TEST_RAMP) rc = testRamp(drv, enc);
