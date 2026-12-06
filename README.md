@@ -44,7 +44,7 @@ sudo ./balance_robot
   The motors also switch off (**FAULT**, the reason is printed) if the IMU or the encoder data stops for 50 ms, or if a wheel is
   driven at ≥ 95 % for `stall_trip_s` (1.5 s) without turning (jammed wheel or unplugged encoder; `stall_trip_s 0` = warn only).
 - UDP commands are accepted only from the Pi itself (the joystick bridge). To send them from another computer, start with `--udp-any`.
-- Quit with **Ctrl+C** or `quit`, never Ctrl+Z. On exit the motor pins are held low.
+- Quit with **Ctrl+C** or `quit`. On exit the motor pins are held low.
 
 **Live commands** (keyboard or phone):
 
