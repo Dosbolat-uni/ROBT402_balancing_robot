@@ -1,6 +1,6 @@
 ﻿"""Summarise balance_robot CSV logs for tuning and the report (Experiments 1-3).
 
-Usage:  python3 tools/analyze_log.py balance_log.csv [more.csv ...]
+Usage:  python3 analyze_log.py balance_log.csv
 Per ARMED run: duration, how it ended, tilt mean/std/peak-to-peak, rate noise, mean |u|, % saturated,
 left-right command difference, speed noise, distance drifted, dominant wobble frequency;
 then a per-second profile of the longest run.
