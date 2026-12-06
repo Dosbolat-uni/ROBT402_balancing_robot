@@ -12,7 +12,7 @@ Balances using only the **IMU** (MinIMU-9 v5) and the **two motor encoders**. It
 | `robot_hw.h` | pins and wheel geometry |
 | `robot.conf` | our tuned settings, read at start-up |
 | `lsm6ds33.*`, `motor_driver.*`, `encoders.*`, `rp1_gpio.h` | hardware layer (IMU, MC33926, quadrature encoders, GPIO chip) |
-| `I2CDevice.*`, `MadgwickAHRS.*` | responsible for I2C connection and orientation in space (from previous projects of the course) |
+| `I2CDevice.*`, `MadgwickAHRS.*` | responsible for I2C connection and orientation in space |
 | `joystick_server.py`,  `index.html` | phone joystick (WebSocket bridge + page) |
 | `analyze_log.py` | log summary for tuning and the report |
 
