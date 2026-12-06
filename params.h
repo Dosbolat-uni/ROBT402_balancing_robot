@@ -1,4 +1,4 @@
-// params.h - ONE table of every setting.
+// onr table of every setting.
 // Each setting can be given in robot.conf ("name value"), on the command line (--name value) and,
 // if it is marked live, changed while running (type "name value"). "save" writes them all back.
 #pragma once
