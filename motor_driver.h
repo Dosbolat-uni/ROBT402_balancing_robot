@@ -1,4 +1,4 @@
-// motor_driver.h - Pololu Dual MC33926 driven from the Pi 5:
+//  Pololu Dual MC33926 driven from the Pi 5:
 //   speed  = kernel hardware PWM (sysfs) on M1D2 / M2D2  (GPIO12 = pwm0, GPIO13 = pwm1)
 //   direction = lgpio outputs on M1IN1/M1IN2 (GPIO23/24) and M2IN1/M2IN2 (GPIO5/6)
 // Needs in /boot/firmware/config.txt:  dtoverlay=pwm-2chan,pin=12,func=4,pin2=13,func2=4
