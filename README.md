@@ -90,33 +90,6 @@ motor(u): direction hysteresis (hyst) -> motor gain (gain_l/r) -> breakaway offs
   program warns which wheel lags.
 - **IMU read:** one combined I2C transfer per sample (`I2CDevice::readBlock`), no memory allocation in the loop.
 
-## Tuning (one change at a time, about 15 s apart)
-
-A physics model of this robot (`tools/lqr_model.py`: SolidWorks masses, Pololu motor data, 6 V, LQR) asks for much
-larger `kd`, `kv`, `kx`. **On the real robot that failed** (logs 24/25: kp 30, kd 1.2, kv 30, kx 8, ki 1 gave
-growing back-and-forth swings): the model has no stiction, while our motors need a 38–46 % breakaway push and then
-barely move under load. With that, higher gains turn the motors into bang-bang (u swinging ±100 %) and limit cycles.
-Keep the tuned set (kp 22, kd 0.7, kv 18, kx 5, ki 0) and change **one** gain by **~10–20 %** at a time.
-Watch `u_pp` in the analysis tool: our good runs had 35–85 % per second; above ~110 % it starts to swing.
-
-**Update (Dec 1, log of 13:14):** the slow back-and-forth drive that grows after ~20 s comes from `kv` being **too low**, not too
-high. In that log `kp*tilt` is ±20–50 % while `kv*v` is only ±1–4 % and `kx*x` < 1 %, so nothing brakes the drift. The model
-(`python tools/lqr_model.py`) puts the slow drift poles at +0.11 ± 0.14j for kv 18 (unstable, grows by itself) and shows
-they become stable only for **kv ≳ 60** at kp 22 / kd 0.7; `kx` hardly matters. The failed set of logs 24/25 (kv 30) was still
-unstable (+0.07), and `ki 1` added to it. Raise `kv` live in steps 18 → 30 → 45 → 60 (→ 80), keep `ki 0`, and compare the
-`x_pp` columns of `analyze_log.py` (drift swing in the first vs the last 10 s). Clearing the controller state every few seconds
-does not help: with `ki 0` and `kit 0` there is nothing accumulating, and the unstable mode simply grows again.
-
-1. `kp` until it fights back and oscillates, then `kd` until the oscillation is damped (buzzing means `kd` is too high).
-2. `kv` to brake drift, then `kx` to hold position (see the table). `ki` only if a slow standing offset remains.
-3. Gearbox chatter (`flips/s` > 3 in the log tool): raise `hyst` or `dz_band`.
-4. If it parks while leaning (high command, no speed in the log): raise `dz_run`, `dz_l`/`dz_r`, or try `kit 10`–`30`.
-5. Type `save` when it's good.
-
-After every run, analyse the log:
-```bash
-python3 tools/analyze_log.py balance_log.csv
-```
 
 ## Phone joystick (Task S3)
 
