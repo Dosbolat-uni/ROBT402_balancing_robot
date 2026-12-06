@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#111418">
+<title>Balance Bot Joystick</title>
+<style>
+  :root {
+    --bg: #111418; --panel: #1b2027; --line: #2c333d; --text: #e8ecf1; --muted: #8b95a3;
+    --green: #2fbf71; --red: #e5484d; --orange: #f5a524; --blue: #3b82f6; --grey: #6b7480;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 15px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overscroll-behavior: none; }
+  body { display: flex; flex-direction: column; gap: 12px; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); user-select: none; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  h1 { font-size: 17px; margin: 0; font-weight: 650; letter-spacing: .2px; }
+  .link { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--red); }
+  .dot.ok { background: var(--green); }
+
+  .status { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px;
+    display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: center; }
+  .badge { font-weight: 700; font-size: 13px; padding: 5px 10px; border-radius: 999px; background: var(--grey);
+    color: #fff; text-align: center; min-width: 96px; }
+  .badge.ARMED { background: var(--green); } .badge.FALLEN { background: var(--orange); color: #1a1a1a; }
+  .badge.FAULT { background: var(--red); } .badge.NONE { background: #3a414b; }
+  .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 10px; font-variant-numeric: tabular-nums; }
+  .nums div span { display: block; font-size: 11px; color: var(--muted); }
+  .nums div b { font-size: 15px; font-weight: 600; white-space: nowrap; }
+  .note { grid-column: 1 / -1; font-size: 12px; color: var(--orange); min-height: 16px; }
+
+  .padwrap { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 260px; }
+  .pad { position: relative; width: min(78vw, 46vh, 340px); aspect-ratio: 1; border-radius: 50%;
+    background: radial-gradient(circle at 50% 50%, #222933 0 55%, #1b2027 56% 100%); border: 2px solid var(--line);
+    touch-action: none; }
+  .pad::before, .pad::after { content: ""; position: absolute; background: var(--line); }
+  .pad::before { left: 50%; top: 8%; bottom: 8%; width: 1px; } .pad::after { top: 50%; left: 8%; right: 8%; height: 1px; }
+  .lbl { position: absolute; font-size: 11px; color: var(--muted); }
+  .lbl.f { top: 4%; left: 50%; transform: translateX(-50%); } .lbl.b { bottom: 4%; left: 50%; transform: translateX(-50%); }
+  .lbl.l { left: 5%; top: 50%; transform: translateY(-50%); } .lbl.r { right: 5%; top: 50%; transform: translateY(-50%); }
+  .knob { position: absolute; width: 30%; aspect-ratio: 1; left: 35%; top: 35%; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #5d9cff, var(--blue)); box-shadow: 0 6px 18px rgba(0,0,0,.45);
+    transition: transform 120ms ease-out; pointer-events: none; z-index: 1; }
+  .pad.active .knob { transition: none; }
+  .pad.locked { opacity: .45; }
+
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  button { font: inherit; font-weight: 650; border: 0; border-radius: 12px; padding: 14px 10px; color: #fff;
+    background: #2a313b; touch-action: manipulation; }
+  button:active { filter: brightness(1.2); transform: translateY(1px); }
+  .arm { background: var(--green); } .off { background: #3a414b; }
+  .estop { grid-column: 1 / -1; background: var(--red); font-size: 18px; padding: 18px; letter-spacing: .5px; }
+  .estop.latched { background: var(--orange); color: #1a1a1a; }
+
+  details { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; }
+  summary { color: var(--muted); font-size: 13px; cursor: pointer; padding: 4px 0; }
+  .tune { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; margin-top: 8px; }
+  .tune input[type=number] { width: 100%; font: inherit; color: var(--text); background: #12161b; border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px; }
+  .tune button { padding: 8px 12px; font-size: 13px; }
+  .speed { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 13px; color: var(--muted); }
+  .speed span { min-width: 74px; }
+  .speed input { flex: 1; accent-color: var(--blue); }
+  .speed b { min-width: 64px; text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
+  .drive { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 2px 12px 10px; }
+  .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  .row3 button { padding: 11px 6px; font-size: 13px; }
+  .zero { background: var(--blue); }
+  .save { background: #6b4fd8; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .tune input[type=text] { width: 100%; font: inherit; color: var(--text); background: #12161b; border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px; }
+  .tune .unit { font-size: 11px; color: var(--muted); }
+  .note.info { color: var(--blue); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Balance Bot</h1>
+  <div class="link"><span class="dot" id="dot"></span><span id="linkTxt">connecting…</span></div>
+</header>
+
+<section class="status">
+  <div class="badge NONE" id="state">NO ROBOT</div>
+  <div class="nums">
+    <div><span>tilt</span><b id="tilt">–</b></div>
+    <div><span>speed</span><b id="speed">–</b></div>
+    <div><span>loop</span><b id="loop">–</b></div>
+    <div><span>motor L</span><b id="ul">–</b></div>
+    <div><span>motor R</span><b id="ur">–</b></div>
+    <div><span>stick</span><b id="stick">0, 0</b></div>
+  </div>
+  <div class="note" id="note"></div>
+</section>
+
+<div class="padwrap">
+  <div class="pad" id="pad">
+    <span class="lbl f">forward</span><span class="lbl b">back</span><span class="lbl l">left</span><span class="lbl r">right</span>
+    <div class="knob" id="knob"></div>
+  </div>
+</div>
+
+<div class="row">
+  <button class="arm" id="arm">ARM</button>
+  <button class="off" id="off">MOTORS OFF</button>
+  <button class="estop" id="estop">E-STOP</button>
+</div>
+
+<section class="drive">
+  <div class="speed"><span>max speed</span><input type="range" id="vmax" min="0.05" max="0.8" step="0.05" value="0.25"><b id="vmaxVal">0.25 m/s</b></div>
+  <div class="speed"><span>turn</span><input type="range" id="kturn" min="5" max="40" step="1" value="20"><b id="kturnVal">20 %</b></div>
+  <div class="speed"><span>accel</span><input type="range" id="amax" min="0.1" max="2" step="0.1" value="0.5"><b id="amaxVal">0.5 m/s²</b></div>
+</section>
+
+<details open>
+  <summary>Setup — balance point <b id="theta0">θ0 –</b></summary>
+  <div class="row3">
+    <button class="zero" id="zero">ZERO</button>
+    <button id="trimMinus">trim −0.1°</button>
+    <button id="trimPlus">trim +0.1°</button>
+  </div>
+  <div class="row3">
+    <button class="save" id="save">SAVE</button>
+    <button id="refresh">refresh</button>
+  </div>
+  <div class="hint">ZERO: press MOTORS OFF, hold the robot still at its balance point, then press ZERO (0.5 s).
+    It drifts forward → trim +; backward → trim −. SAVE writes everything to robot.conf.</div>
+</details>
+
+<details>
+  <summary>Tuning (values read from the robot)</summary>
+  <div class="tune" id="tune"></div>
+  <div class="tune" style="margin-top:12px">
+    <input type="text" id="anyName" placeholder="any setting" autocapitalize="off" autocorrect="off">
+    <input type="number" id="anyVal" placeholder="value" inputmode="decimal" step="any">
+    <button id="anySet">set</button>
+  </div>
+</details>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let ws = null, lastStatus = 0, estopped = false, msgUntil = 0;
+  const params = {};                                    // current robot settings (from "P" lines)
+  let stick = { x: 0, y: 0 };
+
+  // ---------------------------------------------------------------- connection
+  function connect() {
+    ws = new WebSocket(`ws://${location.host}/ws`);
+    ws.onopen = () => { $('dot').classList.add('ok'); $('linkTxt').textContent = 'connected'; };
+    ws.onclose = () => {
+      $('dot').classList.remove('ok'); $('linkTxt').textContent = 'reconnecting…';
+      setTimeout(connect, 1000);
+    };
+    ws.onerror = () => ws.close();
+    ws.onmessage = ev => ev.data.split('\n').forEach(line => {
+      if (line.startsWith('S ')) onStatus(line);
+      else if (line.startsWith('P ')) onParams(line);
+      else if (line.startsWith('M ')) showMsg(line.slice(2));
+    });
+  }
+  function send(text) { if (ws && ws.readyState === WebSocket.OPEN) ws.send(text); }
+
+  // S <state> <tilt> <rate> <v> <uL> <uR> <loopHz> <estop>
+  function onStatus(line) {
+    const p = line.trim().split(/\s+/);
+    if (p[0] !== 'S' || p.length < 9) return;
+    lastStatus = Date.now();
+    const st = p[1];
+    $('state').textContent = st; $('state').className = 'badge ' + st;
+    $('tilt').textContent = (+p[2]).toFixed(1) + '°';
+    $('speed').textContent = (+p[4]).toFixed(2) + ' m/s';
+    $('ul').textContent = (+p[5]).toFixed(0) + '%';
+    $('ur').textContent = (+p[6]).toFixed(0) + '%';
+    $('loop').textContent = (+p[7]).toFixed(0) + ' Hz';
+    estopped = p[8] === '1';
+    $('estop').textContent = estopped ? 'RESUME DRIVING' : 'E-STOP';
+    $('estop').classList.toggle('latched', estopped);
+    $('pad').classList.toggle('locked', estopped || st !== 'ARMED');
+    if (Date.now() < msgUntil) return;                  // a robot message is being shown
+    $('note').classList.remove('info');
+    $('note').textContent =
+      st === 'FALLEN' ? 'Fallen - motors off. Stand it up, then ARM.' :
+      st === 'FAULT' ? 'Fault - motors off (IMU/encoder stopped or a wheel jammed). See the terminal, then ARM.' :
+      st === 'DISARMED' ? 'Hold it upright at the balance point, then ARM.' :
+      estopped ? 'E-stop: balancing in place, joystick ignored.' : '';
+  }
+  // no status for 1.5 s -> show NO ROBOT
+  setInterval(() => {
+    if (Date.now() - lastStatus > 1500) {
+      $('state').textContent = 'NO ROBOT'; $('state').className = 'badge NONE';
+      $('note').textContent = ws && ws.readyState === WebSocket.OPEN
+        ? 'Server connected, but balance_robot is not answering - is it running?' : '';
+    }
+  }, 500);
+
+  // ---------------------------------------------------------------- joystick
+  const pad = $('pad'), knob = $('knob');
+  let activeId = null;
+  // touch position -> stick x/y in -1..1 (clamped to the circle, with a dead zone)
+  function setStick(clientX, clientY) {
+    const r = pad.getBoundingClientRect();
+    const R = r.width / 2;
+    let dx = (clientX - (r.left + R)) / R, dy = (clientY - (r.top + R)) / R;
+    const m = Math.hypot(dx, dy);
+    if (m > 1) { dx /= m; dy /= m; }
+    const dead = 0.08;                                  // small dead zone around the centre
+    const shape = v => Math.abs(v) < dead ? 0 : Math.sign(v) * (Math.abs(v) - dead) / (1 - dead);
+    stick = { x: shape(dx), y: shape(-dy) };            // screen up = forward
+    knob.style.transform = `translate(${dx * R * 0.7}px, ${dy * R * 0.7}px)`;
+    $('stick').textContent = `${stick.x.toFixed(2)}, ${stick.y.toFixed(2)}`;
+  }
+  // finger lifted -> stick back to centre
+  function release() {
+    activeId = null; stick = { x: 0, y: 0 };
+    pad.classList.remove('active'); knob.style.transform = 'translate(0,0)';
+    $('stick').textContent = '0, 0';
+  }
+  pad.addEventListener('pointerdown', e => {
+    activeId = e.pointerId; pad.setPointerCapture(e.pointerId); pad.classList.add('active');
+    setStick(e.clientX, e.clientY); e.preventDefault();
+  });
+  pad.addEventListener('pointermove', e => { if (e.pointerId === activeId) setStick(e.clientX, e.clientY); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t =>
+    pad.addEventListener(t, e => { if (e.pointerId === activeId) release(); }));
+
+  // 20 Hz command stream while the page is visible. If the phone locks or the page closes,
+  // the stream stops and balance_robot's 0.5 s watchdog brings the references back to zero.
+  setInterval(() => {
+    if (document.visibilityState === 'visible') send(`J ${stick.x.toFixed(3)} ${stick.y.toFixed(3)}`);
+  }, 50);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') release(); });
+
+  // ---------------------------------------------------------------- robot messages and settings
+  function showMsg(text) {
+    $('note').textContent = text; $('note').classList.add('info');
+    msgUntil = Date.now() + 4000;
+  }
+  // P name value name value ...
+  function onParams(line) {
+    const p = line.trim().split(/\s+/);
+    for (let i = 1; i + 1 < p.length; i += 2) params[p[i]] = +p[i + 1];
+    if ('theta0' in params) $('theta0').textContent = `θ0 ${params.theta0.toFixed(2)}°`;
+    sliders.forEach(([id, fmt]) => {
+      const el = $(id);
+      if (id in params && document.activeElement !== el) { el.value = params[id]; $(id + 'Val').textContent = fmt(params[id]); }
+    });
+    tuneInputs.forEach((input, name) => {
+      if (name in params && document.activeElement !== input) input.value = params[name];
+    });
+  }
+
+  // ---------------------------------------------------------------- buttons
+  $('arm').onclick = () => send('ARM');
+  $('off').onclick = () => send('OFF');
+  $('estop').onclick = () => send(estopped ? 'RESUME' : 'ESTOP');
+  $('zero').onclick = () => {
+    if (confirm('Motors OFF and robot held still at its balance point?')) send('ZERO');
+  };
+  $('trimMinus').onclick = () => send('TRIM -0.1');
+  $('trimPlus').onclick = () => send('TRIM 0.1');
+  $('save').onclick = () => send('SAVE');
+  $('refresh').onclick = () => send('GETPARAMS');
+
+  // driving sliders: send on release
+  const sliders = [['vmax', v => v.toFixed(2) + ' m/s'], ['kturn', v => v.toFixed(0) + ' %'], ['amax', v => v.toFixed(1) + ' m/s²']];
+  sliders.forEach(([id, fmt]) => {
+    $(id).oninput = e => { $(id + 'Val').textContent = fmt(+e.target.value); };
+    $(id).onchange = e => send(`${id} ${e.target.value}`);
+  });
+
+  // tuning rows: [name, step, unit]; values come from the robot
+  const tuneList = [
+    ['kp', 1, '%/°'], ['kd', 0.1, '%/(°/s)'], ['kv', 2, '%/(m/s)'], ['kx', 2, '%/m'], ['pos_max', 1, '%'],
+    ['ki', 1, ''], ['kit', 2, ''], ['kh', 10, '%/m'], ['khd', 1, ''], ['khi', 10, ''], ['gain_r', 0.05, 'x'], ['hyst', 1, '%'],
+    ['dz_l', 1, '%'], ['dz_r', 1, '%'], ['dz_run', 0.05, 'x'], ['fall_deg', 5, '°'], ['arm_deg', 1, '°']];
+  const tuneInputs = new Map();
+  const tune = $('tune');
+  tuneList.forEach(([name, step, unit]) => {
+    const label = document.createElement('span');
+    label.innerHTML = `${name} <span class="unit">${unit}</span>`;
+    const input = document.createElement('input'); input.type = 'number'; input.step = step; input.inputMode = 'decimal';
+    input.placeholder = '–';
+    const btn = document.createElement('button'); btn.textContent = 'set';
+    btn.onclick = () => { if (input.value !== '' && isFinite(+input.value)) send(`${name} ${+input.value}`); };
+    tune.append(label, input, btn);
+    tuneInputs.set(name, input);
+  });
+  $('anySet').onclick = () => {
+    const n = $('anyName').value.trim(), v = $('anyVal').value;
+    if (/^[A-Za-z][A-Za-z0-9_]{0,15}$/.test(n) && v !== '' && isFinite(+v)) send(`${n} ${+v}`);
+    else showMsg('enter a setting name (e.g. rate_lpf) and a number');
+  };
+
+  connect();
+})();
+</script>
+</body>
+</html>
