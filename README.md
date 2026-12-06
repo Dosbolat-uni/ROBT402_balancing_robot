@@ -130,3 +130,5 @@ The robot writes one row per control step: 200 rows per second, one every 5 ms.
 | `period_ms` | ms | Time since the previous control step (should be 5.000). |
 | `imu_age_ms` | ms | Age of the IMU reading used in this step. Normally 0–2.5 ms; above 50 ms the robot goes to `FAULT`. |
 | `v_left`, `v_right` | m/s | Speed of each wheel relative to the body, from its encoder. |
+
+Speeds and distances are computed with the 69.3 mm wheel in `robot_hw.h`; the real wheels are about 125 mm, so real values are about 1.8× larger.
